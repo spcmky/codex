@@ -1,0 +1,42 @@
+# Stage 1: Base with all dependencies (used for dev, test, and build)
+FROM python:3.12-slim AS base
+WORKDIR /app
+
+RUN pip install --no-cache-dir --upgrade pip
+
+# Copy source first so editable install can find the package
+COPY pyproject.toml .
+COPY src/ src/
+COPY tests/ tests/
+
+RUN pip install --no-cache-dir -e ".[dev]"
+
+# Pre-download embedding model so the image is self-contained
+RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('all-MiniLM-L6-v2')"
+
+# Stage 2: Dev target — source mounted at runtime for hot reload
+FROM base AS dev
+ENV PYTHONUNBUFFERED=1
+EXPOSE 8080
+CMD ["uvicorn", "codex.main:app", "--host", "0.0.0.0", "--port", "8080", "--reload"]
+
+# Stage 3: Test target — runs pytest
+FROM base AS test
+CMD ["pytest", "tests/", "-v", "--cov=codex"]
+
+# Stage 4: Lint target — runs ruff + mypy
+FROM base AS lint
+CMD ["sh", "-c", "ruff check src/ tests/ && ruff format --check src/ tests/ && mypy src/"]
+
+# Stage 5: Production runtime — minimal image
+FROM python:3.12-slim AS production
+WORKDIR /app
+
+COPY --from=base /usr/local/lib/python3.12/site-packages /usr/local/lib/python3.12/site-packages
+COPY --from=base /usr/local/bin/uvicorn /usr/local/bin/uvicorn
+COPY --from=base /root/.cache/huggingface /root/.cache/huggingface
+COPY --from=base /app/src /app/src
+
+ENV PYTHONUNBUFFERED=1
+EXPOSE 8080
+CMD ["uvicorn", "codex.main:app", "--host", "0.0.0.0", "--port", "8080"]

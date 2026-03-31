@@ -1,0 +1,56 @@
+services:
+    chroma:
+        image: chromadb/chroma:0.6.3
+        volumes:
+            - chroma_data:/chroma/chroma
+        ports:
+            - "8000:8000"
+        environment:
+            - ANONYMIZED_TELEMETRY=FALSE
+
+    backend:
+        build:
+            context: ./backend
+            target: dev
+        ports:
+            - "8080:8080"
+        env_file: .env
+        environment:
+            - CODEX_CHROMA_HOST=chroma
+            - CODEX_CHROMA_PORT=8000
+        depends_on:
+            - chroma
+        volumes:
+            - ./backend/src:/app/src
+            - ./backend/tests:/app/tests
+
+    backend-test:
+        build:
+            context: ./backend
+            target: test
+        environment:
+            - CODEX_CHROMA_HOST=chroma
+            - CODEX_CHROMA_PORT=8000
+        depends_on:
+            - chroma
+        profiles:
+            - test
+
+    backend-lint:
+        build:
+            context: ./backend
+            target: lint
+        profiles:
+            - lint
+
+    frontend:
+        build:
+            context: ./frontend
+            dockerfile: Dockerfile
+        ports:
+            - "3000:80"
+        depends_on:
+            - backend
+
+volumes:
+    chroma_data:

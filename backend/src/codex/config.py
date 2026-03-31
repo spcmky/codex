@@ -5,7 +5,7 @@ class Settings(BaseSettings):
     model_config = {"env_prefix": "CODEX_", "env_file": ".env", "extra": "ignore"}
 
     # Anthropic
-    anthropic_api_key: str = ""
+    anthropic_api_key: str
     llm_model: str = "claude-sonnet-4-6"
     max_tokens: int = 4096
 
@@ -22,8 +22,6 @@ class Settings(BaseSettings):
     chunk_overlap_sentences: int = 2
 
     # Rate limiting
-    rate_limit_uploads: str = "10/minute"
-    rate_limit_queries: str = "30/minute"
     rate_limit_rpm: int = 60
 
     # Cost tracking (USD per 1M tokens)
@@ -35,6 +33,12 @@ class Settings(BaseSettings):
     port: int = 8080
     log_level: str = "info"
     log_format: str = "json"
+
+    # CORS
+    cors_origins: list[str] = ["http://localhost:3000"]
+
+    # Trusted proxies for X-Forwarded-For
+    trusted_proxies: list[str] = []
 
 
 settings = Settings()

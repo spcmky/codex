@@ -75,10 +75,10 @@ async def test_generate_qa_pairs() -> None:
     mock_message = MagicMock()
     mock_message.content = [MagicMock(text=llm_response_text)]
 
-    with patch("codex.eval.generator.anthropic.AsyncAnthropic") as mock_cls:
+    with patch("codex.eval.generator.get_eval_client") as mock_get:
         mock_client = AsyncMock()
         mock_client.messages.create = AsyncMock(return_value=mock_message)
-        mock_cls.return_value = mock_client
+        mock_get.return_value = mock_client
 
         chunks = [
             {"chunk_id": "doc1_0", "text": "In 2023, revenue grew 10%. CEO Jane Doe announced..."},
@@ -107,10 +107,10 @@ async def test_generate_qa_pairs_multiple_chunks() -> None:
         call_count += 1
         return msg
 
-    with patch("codex.eval.generator.anthropic.AsyncAnthropic") as mock_cls:
+    with patch("codex.eval.generator.get_eval_client") as mock_get:
         mock_client = AsyncMock()
         mock_client.messages.create = mock_create
-        mock_cls.return_value = mock_client
+        mock_get.return_value = mock_client
 
         chunks = [
             {"chunk_id": "doc1_0", "text": "Chunk one text."},

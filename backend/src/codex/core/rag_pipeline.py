@@ -3,10 +3,13 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from typing import Any
 
+import time
+
 from codex.core.llm import stream_rag_response
 from codex.core.retriever import retrieve
 from codex.core.vectorstore import VectorStore
 from codex.observability.logging import get_logger
+from codex.observability.metrics import TokenUsage, metrics_summary
 from codex.security.prompt_guard import check_prompt
 
 log = get_logger(__name__)
@@ -50,6 +53,18 @@ async def stream_answer(
         }
         return
 
-    # Stream LLM response
+    # Stream LLM response and record metrics
+    start_time = time.monotonic()
     async for event in stream_rag_response(guard_result.sanitized_query, chunks):
+        if event.get("type") == "metadata":
+            elapsed_ms = round((time.monotonic() - start_time) * 1000, 2)
+            data = event["data"]
+            usage = TokenUsage(
+                input_tokens=data.get("input_tokens", 0),
+                output_tokens=data.get("output_tokens", 0),
+                model=data.get("model", ""),
+                input_cost_usd=data.get("input_cost_usd", 0.0),
+                output_cost_usd=data.get("output_cost_usd", 0.0),
+            )
+            metrics_summary.record_query(usage, latency_ms=elapsed_ms)
         yield event

@@ -4,12 +4,14 @@ WORKDIR /app
 
 RUN pip install --no-cache-dir --upgrade pip
 
-# Copy source first so editable install can find the package
+# Copy dependencies first for better layer caching
 COPY pyproject.toml .
+COPY src/codex/__init__.py src/codex/__init__.py
+RUN pip install --no-cache-dir -e ".[dev]"
+
+# Copy full source after deps are installed
 COPY src/ src/
 COPY tests/ tests/
-
-RUN pip install --no-cache-dir -e ".[dev]"
 
 # Pre-download embedding model so the image is self-contained
 RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('all-MiniLM-L6-v2')"
@@ -28,15 +30,28 @@ CMD ["pytest", "tests/", "-v", "--cov=codex"]
 FROM base AS lint
 CMD ["sh", "-c", "ruff check src/ tests/ && ruff format --check src/ tests/ && mypy src/"]
 
-# Stage 5: Production runtime — minimal image
+# Stage 5: Production runtime — minimal image with non-root user
 FROM python:3.12-slim AS production
 WORKDIR /app
 
-COPY --from=base /usr/local/lib/python3.12/site-packages /usr/local/lib/python3.12/site-packages
-COPY --from=base /usr/local/bin/uvicorn /usr/local/bin/uvicorn
-COPY --from=base /root/.cache/huggingface /root/.cache/huggingface
+# Create non-root user
+RUN groupadd -r appuser && useradd -r -g appuser -u 1001 appuser
+
+# Install only production dependencies
+COPY pyproject.toml .
+RUN pip install --no-cache-dir -e .
+
+# Copy application code
 COPY --from=base /app/src /app/src
 
+# Copy huggingface cache and adjust ownership
+COPY --from=base /root/.cache/huggingface /home/appuser/.cache/huggingface
+RUN chown -R appuser:appuser /app /home/appuser/.cache
+
+# Switch to non-root user
+USER appuser
+
 ENV PYTHONUNBUFFERED=1
+ENV HF_HOME=/home/appuser/.cache/huggingface
 EXPOSE 8080
 CMD ["uvicorn", "codex.main:app", "--host", "0.0.0.0", "--port", "8080"]

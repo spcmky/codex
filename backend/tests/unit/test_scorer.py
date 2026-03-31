@@ -64,10 +64,10 @@ async def test_score_faithfulness_high() -> None:
         MagicMock(text='{"score": 0.95, "explanation": "All claims are supported."}')
     ]
 
-    with patch("codex.eval.scorer.anthropic.AsyncAnthropic") as mock_cls:
+    with patch("codex.eval.scorer.get_scorer_client") as mock_get:
         mock_client = AsyncMock()
         mock_client.messages.create = AsyncMock(return_value=mock_response)
-        mock_cls.return_value = mock_client
+        mock_get.return_value = mock_client
 
         result = await score_faithfulness(
             answer="Revenue grew 10% as shown in the report.",
@@ -85,10 +85,10 @@ async def test_score_faithfulness_low() -> None:
         MagicMock(text='{"score": 0.1, "explanation": "Answer contains fabricated claims."}')
     ]
 
-    with patch("codex.eval.scorer.anthropic.AsyncAnthropic") as mock_cls:
+    with patch("codex.eval.scorer.get_scorer_client") as mock_get:
         mock_client = AsyncMock()
         mock_client.messages.create = AsyncMock(return_value=mock_response)
-        mock_cls.return_value = mock_client
+        mock_get.return_value = mock_client
 
         result = await score_faithfulness(
             answer="The company went bankrupt in 2024.",
@@ -103,10 +103,10 @@ async def test_score_faithfulness_malformed_response() -> None:
     mock_response = MagicMock()
     mock_response.content = [MagicMock(text="not valid json at all")]
 
-    with patch("codex.eval.scorer.anthropic.AsyncAnthropic") as mock_cls:
+    with patch("codex.eval.scorer.get_scorer_client") as mock_get:
         mock_client = AsyncMock()
         mock_client.messages.create = AsyncMock(return_value=mock_response)
-        mock_cls.return_value = mock_client
+        mock_get.return_value = mock_client
 
         result = await score_faithfulness(answer="test", context="test")
 
@@ -123,10 +123,10 @@ async def test_score_relevance_high() -> None:
         MagicMock(text='{"score": 0.9, "explanation": "Chunks directly answer the question."}')
     ]
 
-    with patch("codex.eval.scorer.anthropic.AsyncAnthropic") as mock_cls:
+    with patch("codex.eval.scorer.get_scorer_client") as mock_get:
         mock_client = AsyncMock()
         mock_client.messages.create = AsyncMock(return_value=mock_response)
-        mock_cls.return_value = mock_client
+        mock_get.return_value = mock_client
 
         result = await score_relevance(
             question="What was Q4 revenue?",
@@ -143,10 +143,10 @@ async def test_score_relevance_clamped_above_1() -> None:
         MagicMock(text='{"score": 1.5, "explanation": "Overshoot."}')
     ]
 
-    with patch("codex.eval.scorer.anthropic.AsyncAnthropic") as mock_cls:
+    with patch("codex.eval.scorer.get_scorer_client") as mock_get:
         mock_client = AsyncMock()
         mock_client.messages.create = AsyncMock(return_value=mock_response)
-        mock_cls.return_value = mock_client
+        mock_get.return_value = mock_client
 
         result = await score_relevance(question="test", chunks_text="test")
 

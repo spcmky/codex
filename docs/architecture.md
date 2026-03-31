@@ -20,7 +20,7 @@ The system follows a standard three-tier architecture. The frontend is a statica
 ```mermaid
 flowchart LR
     Upload[PDF Upload<br/>POST /documents] --> Validate[Validate<br/>MIME, size, filename]
-    Validate --> Parse[Parse PDF<br/>pymupdf / pdfplumber]
+    Validate --> Parse[Parse PDF<br/>pypdf]
     Parse --> Chunk[Semantic Chunking<br/>paragraph + sentence split<br/>512 token target<br/>2-sentence overlap]
     Chunk --> Embed[Embed Chunks<br/>all-MiniLM-L6-v2<br/>384-dim vectors]
     Embed --> Store[Store in Chroma<br/>documents collection<br/>with metadata]
@@ -112,7 +112,17 @@ The protocol is designed so the frontend can:
 | Validation | `codex.security.validation` | Upload file validation and filename sanitization |
 | Eval | `codex.eval` | RAG quality evaluation harness |
 | Logging | `codex.observability.logging` | structlog configuration for JSON-formatted logs |
+| Request Tracing | `codex.observability.middleware` | Correlation ID injection (X-Request-ID), request timing, structured request logs |
+| Metrics | `codex.observability.metrics` | Per-query token usage tracking, cost calculation (USD), latency recording, aggregate summary |
 | Config | `codex.config` | Pydantic settings with env var support |
+
+---
+
+## Observability
+
+- **Structured logging** -- All logs are emitted in JSON format via structlog, suitable for aggregation in ELK, Datadog, or similar.
+- **Request tracing** -- `RequestTracingMiddleware` injects a correlation ID (`X-Request-ID`) into every request/response cycle. If the client provides one, it is reused; otherwise a UUID is generated. Request method, path, status, and duration (ms) are logged per request.
+- **Token cost tracking** -- The `codex.observability.metrics` module calculates per-query costs based on input/output token counts and configurable rates (`CODEX_COST_INPUT_RATE`, `CODEX_COST_OUTPUT_RATE` in USD per 1M tokens). An in-memory `MetricsSummary` singleton tracks aggregate totals (total queries, tokens, cost, latency min/max/avg).
 
 ---
 
@@ -122,5 +132,5 @@ The protocol is designed so the frontend can:
 - **File validation** -- Uploads are restricted to PDF MIME type with configurable size limits. Filenames are sanitized to prevent path traversal.
 - **No persistent credentials in images** -- The Anthropic API key is injected via environment variable at runtime, never baked into Docker images.
 - **CORS** -- Restricted to the frontend origin (`localhost:3000`) in development. Should be tightened for production deployment.
-- **Rate limiting** -- Configurable rate limits for uploads (10/min) and queries (30/min).
+- **Rate limiting** -- Per-IP sliding window rate limiter applied globally to all endpoints. Configurable via `CODEX_RATE_LIMIT_RPM` (default 60 requests per minute). Returns `429` with `Retry-After` header when exceeded.
 - **No user-supplied code execution** -- The system only processes PDF text content; no arbitrary code paths are exposed through document uploads.

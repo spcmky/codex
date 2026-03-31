@@ -9,6 +9,16 @@ import anthropic
 from codex.config import settings
 from codex.core.citations import extract_citations, validate_citations
 
+_client: anthropic.AsyncAnthropic | None = None
+
+
+def get_scorer_client() -> anthropic.AsyncAnthropic:
+    """Return a shared AsyncAnthropic client for scoring."""
+    global _client
+    if _client is None:
+        _client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
+    return _client
+
 
 @dataclass
 class ScoreResult:
@@ -124,7 +134,7 @@ async def _llm_judge(prompt: str) -> ScoreResult:
     """Call the LLM as a judge and parse the score response."""
     import json
 
-    client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
+    client = get_scorer_client()
 
     message = await client.messages.create(
         model=settings.llm_model,

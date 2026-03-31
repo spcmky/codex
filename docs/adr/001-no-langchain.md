@@ -20,7 +20,7 @@ Our requirements:
 
 We use the Anthropic Python SDK directly for LLM interaction, the ChromaDB HTTP client for vector storage, and sentence-transformers for embedding -- with no LangChain dependency.
 
-The RAG pipeline is implemented in approximately 200 lines across `rag_pipeline.py`, `retriever.py`, `llm.py`, and `chunker.py`. Each module has a single responsibility and is independently testable.
+The RAG pipeline is implemented in approximately 300 lines across `rag_pipeline.py`, `retriever.py`, `llm.py`, and `chunker.py`. Each module has a single responsibility and is independently testable.
 
 ## Consequences
 

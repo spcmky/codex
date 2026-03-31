@@ -56,7 +56,13 @@ def test_list_documents(client: TestClient, mock_vectorstore: MagicMock) -> None
 
 
 def test_delete_document(client: TestClient, mock_vectorstore: MagicMock) -> None:
-    with patch("codex.api.documents.delete_document") as mock_delete:
+    with patch("codex.api.documents.delete_document", return_value=True) as mock_delete:
         response = client.delete("/api/v1/documents/abc123")
     assert response.status_code == 204
     mock_delete.assert_called_once()
+
+
+def test_delete_nonexistent_document(client: TestClient, mock_vectorstore: MagicMock) -> None:
+    with patch("codex.api.documents.delete_document", return_value=False):
+        response = client.delete("/api/v1/documents/nonexistent")
+    assert response.status_code == 404

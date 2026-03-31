@@ -42,7 +42,8 @@ async def run_single_query(
     chunks = retrieve(vectorstore, question, top_k)
     context_block = _build_context(chunks)
 
-    client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
+    from codex.core.llm import get_anthropic_client
+    client = get_anthropic_client()
     message = await client.messages.create(
         model=settings.llm_model,
         max_tokens=settings.max_tokens,
@@ -203,7 +204,7 @@ async def main(argv: list[str] | None = None) -> None:
 
     # Load or generate dataset
     if args.dataset:
-        with open(args.dataset) as f:
+        with open(args.dataset, encoding="utf-8") as f:
             dataset = json.load(f)
         print(f"Loaded {len(dataset)} eval items from {args.dataset}", file=sys.stderr)
     elif args.generate:
@@ -215,7 +216,7 @@ async def main(argv: list[str] | None = None) -> None:
             sys.exit(1)
         # Save generated dataset for reuse
         gen_path = "eval_dataset_generated.json"
-        with open(gen_path, "w") as f:
+        with open(gen_path, "w", encoding="utf-8") as f:
             json.dump(dataset, f, indent=2)
         print(f"Saved generated dataset to {gen_path} ({len(dataset)} items)", file=sys.stderr)
     else:
@@ -229,7 +230,7 @@ async def main(argv: list[str] | None = None) -> None:
     report_json = json.dumps(report, indent=2)
     print(report_json)
 
-    with open(args.output, "w") as f:
+    with open(args.output, "w", encoding="utf-8") as f:
         f.write(report_json)
 
     print(f"\nReport saved to {args.output}", file=sys.stderr)

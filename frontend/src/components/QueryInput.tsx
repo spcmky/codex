@@ -25,6 +25,7 @@ export default function QueryInput({ onSubmit, loading, onCancel }: QueryInputPr
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Ask a question about your documents..."
+        aria-label="Ask a question about your documents"
         className="flex-1 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 dark:placeholder-gray-500"
         disabled={loading}
         data-testid="query-input"

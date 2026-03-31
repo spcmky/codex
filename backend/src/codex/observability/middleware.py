@@ -27,7 +27,6 @@ class RequestTracingMiddleware(BaseHTTPMiddleware):
         start = time.monotonic()
 
         # Bind correlation ID to structlog context for the duration of the request
-        structlog.contextvars.clear_contextvars()
         structlog.contextvars.bind_contextvars(request_id=request_id)
 
         try:
@@ -55,5 +54,5 @@ class RequestTracingMiddleware(BaseHTTPMiddleware):
             duration_ms=duration_ms,
         )
 
-        structlog.contextvars.clear_contextvars()
+        structlog.contextvars.unbind_contextvars("request_id")
         return response

@@ -42,7 +42,8 @@ export function useDocuments(): UseDocumentsReturn {
       try {
         setError(null);
         setUploadProgress(0);
-        await apiUpload(file, (pct) => setUploadProgress(pct));
+        const { promise } = apiUpload(file, (pct) => setUploadProgress(pct));
+        await promise;
         setUploadProgress(null);
         await refresh();
       } catch (err) {

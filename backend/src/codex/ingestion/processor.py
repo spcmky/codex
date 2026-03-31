@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from codex.core.chunker import Chunk, chunk_pages
 from codex.core.embeddings import embed_texts
 from codex.core.vectorstore import VectorStore
-from codex.ingestion.pdf_parser import extract_pages, get_page_count
+from codex.ingestion.pdf_parser import extract_pages
 from codex.observability.logging import get_logger
 
 log = get_logger(__name__)
@@ -26,14 +26,14 @@ def ingest_pdf(
     pdf_bytes: bytes,
 ) -> DocumentRecord:
     """Full ingestion pipeline: parse -> chunk -> embed -> store."""
-    doc_id = uuid.uuid4().hex[:12]
+    doc_id = uuid.uuid4().hex
 
     log.info("ingestion_started", document_id=doc_id, filename=filename)
 
-    # Parse
+    # Parse once, derive page_count from the result
     pages = extract_pages(pdf_bytes)
-    page_count = get_page_count(pdf_bytes)
-    log.info("pages_extracted", document_id=doc_id, page_count=len(pages))
+    page_count = len(pages)
+    log.info("pages_extracted", document_id=doc_id, page_count=page_count)
 
     # Chunk
     page_tuples = [(p.text, p.page_number) for p in pages]
@@ -75,20 +75,34 @@ def ingest_pdf(
     )
 
 
-def delete_document(vectorstore: VectorStore, document_id: str) -> None:
-    """Remove all chunks for a document from the vectorstore."""
+def delete_document(vectorstore: VectorStore, document_id: str) -> bool:
+    """Remove all chunks for a document from the vectorstore.
+
+    Returns True if the document existed and was deleted, False otherwise.
+    """
     collection = vectorstore.get_or_create_collection(name="documents")
     results = collection.get(where={"document_id": document_id})
 
     if results["ids"]:
         collection.delete(ids=results["ids"])
         log.info("document_deleted", document_id=document_id, chunks_removed=len(results["ids"]))
+        return True
+
+    return False
 
 
-def list_documents(vectorstore: VectorStore) -> list[dict[str, str | int]]:
-    """List unique documents in the vectorstore."""
+def list_documents(
+    vectorstore: VectorStore,
+    limit: int = 100,
+    offset: int = 0,
+) -> list[dict[str, str | int]]:
+    """List unique documents in the vectorstore with pagination."""
     collection = vectorstore.get_or_create_collection(name="documents")
-    all_meta = collection.get(include=["metadatas"])
+    all_meta = collection.get(
+        include=["metadatas"],
+        limit=limit,
+        offset=offset,
+    )
 
     docs: dict[str, dict[str, str | int]] = {}
     for meta in all_meta["metadatas"] or []:

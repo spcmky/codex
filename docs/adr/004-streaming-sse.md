@@ -12,7 +12,7 @@ The options for delivering incremental responses:
 
 1. **Polling** -- Client polls a status endpoint. Simple, but introduces latency (poll interval) and wasted requests.
 2. **WebSockets** -- Full-duplex, low latency. But adds connection management complexity, is harder to load-balance, and is overkill for a unidirectional token stream.
-3. **Server-Sent Events (SSE)** -- Unidirectional server-to-client stream over a standard HTTP response. Works with existing HTTP infrastructure, auto-reconnects, and is natively supported by browsers via `EventSource`.
+3. **Server-Sent Events (SSE)** -- Unidirectional server-to-client stream over a standard HTTP response. Works with existing HTTP infrastructure and is simple to consume.
 
 ## Decision
 
@@ -20,7 +20,7 @@ We implement a 3-layer SSE streaming architecture:
 
 1. **Anthropic SDK layer** -- `client.messages.stream()` yields `content_block_delta` events as the model generates tokens.
 2. **FastAPI layer** -- An async generator consumes SDK events and emits structured JSON objects (`{"type": "token", "data": "..."}`) as SSE `data:` lines via `StreamingResponse`.
-3. **React layer** -- The frontend reads the `text/event-stream`, parses each JSON event, and updates the UI incrementally.
+3. **React layer** -- The frontend issues a `POST` request via `fetch()`, reads the response body as a `ReadableStream`, parses each SSE frame from the text chunks, and updates the UI incrementally. This approach is used instead of the browser `EventSource` API because `EventSource` only supports GET requests and cannot send a JSON request body.
 
 The protocol defines five event types: `sources` (emitted first with retrieved chunk metadata), `token` (incremental text), `metadata` (usage stats after completion), `warning` (prompt guard notices), and `error` (pipeline failures). A `[DONE]` sentinel terminates the stream.
 

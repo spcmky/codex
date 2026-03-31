@@ -1,8 +1,12 @@
+import os
 from collections.abc import Generator
 from unittest.mock import MagicMock
 
 import pytest
 from fastapi.testclient import TestClient
+
+# Set required env vars before importing any codex modules
+os.environ.setdefault("CODEX_ANTHROPIC_API_KEY", "test-key-for-unit-tests")
 
 from codex.core.vectorstore import VectorStore, get_vectorstore
 from codex.main import create_app

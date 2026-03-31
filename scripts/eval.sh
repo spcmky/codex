@@ -42,16 +42,16 @@ fi
 echo "=== Codex Eval Harness ==="
 echo "Dataset flag: $DATASET_FLAG"
 
+# Create eval results directory if it doesn't exist
+mkdir -p "$PROJECT_ROOT/eval_results"
+
 docker compose -f "$PROJECT_ROOT/docker-compose.yml" run \
     --rm \
     -w /app \
+    -v "$PROJECT_ROOT/eval_results:/app/eval_results" \
     backend \
-    python -m codex.eval.runner $DATASET_FLAG --output /app/eval_results.json $EXTRA_ARGS
+    python -m codex.eval.runner $DATASET_FLAG --output /app/eval_results/eval_results.json $EXTRA_ARGS
 
 echo ""
 echo "=== Eval complete ==="
-
-# Copy results out if they were generated inside the container
-if [[ -f "$PROJECT_ROOT/backend/eval_results.json" ]]; then
-    echo "Results saved to backend/eval_results.json"
-fi
+echo "Results saved to eval_results/eval_results.json"

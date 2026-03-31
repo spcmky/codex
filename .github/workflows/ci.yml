@@ -14,6 +14,7 @@ jobs:
             - uses: actions/setup-python@v5
               with:
                   python-version: "3.12"
+                  cache: 'pip'
             - run: pip install ruff
             - run: ruff check backend/src/ backend/tests/
             - run: ruff format --check backend/src/ backend/tests/
@@ -25,6 +26,7 @@ jobs:
             - uses: actions/setup-python@v5
               with:
                   python-version: "3.12"
+                  cache: 'pip'
             - run: pip install -e "backend/.[dev]"
             - run: cd backend && mypy src/
 
@@ -40,11 +42,17 @@ jobs:
             - uses: actions/setup-python@v5
               with:
                   python-version: "3.12"
+                  cache: 'pip'
             - run: pip install -e "backend/.[dev]"
             - run: cd backend && pytest tests/ -v --cov=codex --cov-report=xml
               env:
                   CODEX_CHROMA_HOST: localhost
                   CODEX_CHROMA_PORT: "8000"
+            - uses: codecov/codecov-action@v4
+              with:
+                  file: backend/coverage.xml
+                  flags: backend
+                  fail_ci_if_error: false
 
     frontend-lint-test:
         runs-on: ubuntu-latest
@@ -53,6 +61,8 @@ jobs:
             - uses: actions/setup-node@v4
               with:
                   node-version: "22"
+                  cache: 'npm'
+                  cache-dependency-path: frontend/package-lock.json
             - run: cd frontend && npm ci
             - run: cd frontend && npm run lint
             - run: cd frontend && npm run test

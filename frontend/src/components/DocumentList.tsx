@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Document } from "@/lib/types";
 
 interface DocumentListProps {
@@ -12,6 +12,12 @@ interface DocumentListProps {
 export default function DocumentList({ documents, loading, onDelete }: DocumentListProps) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Clear selection when the documents list changes
+  useEffect(() => {
+    setSelected(new Set());
+  }, [documents]);
 
   const toggleSelect = (id: string) => {
     setSelected((prev) => {
@@ -28,9 +34,15 @@ export default function DocumentList({ documents, loading, onDelete }: DocumentL
   const handleDelete = async () => {
     if (selected.size === 0) return;
     setDeleting(true);
-    await onDelete(Array.from(selected));
-    setSelected(new Set());
-    setDeleting(false);
+    setError(null);
+    try {
+      await onDelete(Array.from(selected));
+      setSelected(new Set());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete documents");
+    } finally {
+      setDeleting(false);
+    }
   };
 
   if (loading) {
@@ -68,6 +80,12 @@ export default function DocumentList({ documents, loading, onDelete }: DocumentL
           </button>
         )}
       </div>
+
+      {error && (
+        <p className="text-sm text-red-600 dark:text-red-400" role="alert" data-testid="delete-error">
+          {error}
+        </p>
+      )}
 
       <ul className="divide-y divide-gray-200 rounded-lg border border-gray-200 dark:divide-gray-700 dark:border-gray-700" data-testid="doc-list">
         {documents.map((doc) => (

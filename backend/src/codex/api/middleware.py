@@ -16,6 +16,9 @@ from codex.observability.logging import get_logger
 
 log = get_logger(__name__)
 
+# Prune stale IPs every N requests to prevent unbounded memory growth
+_PRUNE_INTERVAL = 500
+
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
     """In-memory per-IP rate limiter using a sliding window.
@@ -28,12 +31,26 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         self.rpm = rpm if rpm is not None else settings.rate_limit_rpm
         self._timestamps: dict[str, list[float]] = defaultdict(list)
         self._lock = Lock()
+        self._request_count = 0
 
     def _client_ip(self, request: Request) -> str:
-        forwarded = request.headers.get("X-Forwarded-For")
-        if forwarded:
-            return forwarded.split(",")[0].strip()
-        return request.client.host if request.client else "unknown"
+        # Only trust X-Forwarded-For when the direct peer is a configured trusted proxy
+        client_host = request.client.host if request.client else "unknown"
+        trusted = getattr(settings, "trusted_proxies", [])
+        if trusted and client_host in trusted:
+            forwarded = request.headers.get("X-Forwarded-For")
+            if forwarded:
+                return forwarded.split(",")[0].strip()
+        return client_host
+
+    def _prune_stale_ips(self, window_start: float) -> None:
+        """Remove IPs with no recent timestamps to prevent memory leaks."""
+        stale_keys = [
+            ip for ip, ts in self._timestamps.items()
+            if not ts or ts[-1] <= window_start
+        ]
+        for key in stale_keys:
+            del self._timestamps[key]
 
     def _is_allowed(self, client_ip: str) -> tuple[bool, int]:
         """Check if a request from the given IP is within the rate limit.
@@ -44,6 +61,12 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         window_start = now - 60.0
 
         with self._lock:
+            self._request_count += 1
+
+            # Periodic pruning of stale IP entries
+            if self._request_count % _PRUNE_INTERVAL == 0:
+                self._prune_stale_ips(window_start)
+
             timestamps = self._timestamps[client_ip]
             # Prune old entries outside the 1-minute window
             self._timestamps[client_ip] = [t for t in timestamps if t > window_start]

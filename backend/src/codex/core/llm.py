@@ -17,6 +17,16 @@ SYSTEM_PROMPT = (
     "Never fabricate information."
 )
 
+_client: anthropic.AsyncAnthropic | None = None
+
+
+def get_anthropic_client() -> anthropic.AsyncAnthropic:
+    """Return a shared AsyncAnthropic client, creating it on first call."""
+    global _client
+    if _client is None:
+        _client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
+    return _client
+
 
 def _build_context(chunks: list[RetrievedChunk]) -> str:
     """Build a numbered context block from retrieved chunks."""
@@ -32,7 +42,7 @@ async def stream_rag_response(
     chunks: list[RetrievedChunk],
 ) -> AsyncIterator[dict[str, Any]]:
     """Stream a RAG response with citation metadata via Anthropic SDK."""
-    client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
+    client = get_anthropic_client()
     context_block = _build_context(chunks)
 
     # Emit sources upfront so the frontend can render them while streaming
@@ -54,27 +64,36 @@ async def stream_rag_response(
         }
     ]
 
-    async with client.messages.stream(
-        model=settings.llm_model,
-        max_tokens=settings.max_tokens,
-        system=SYSTEM_PROMPT,
-        messages=messages,
-    ) as stream:
-        async for event in stream:
-            if hasattr(event, "type"):
-                if event.type == "content_block_delta" and hasattr(event.delta, "text"):
-                    yield {"type": "token", "data": event.delta.text}
-
-        final = await stream.get_final_message()
-        usage = calculate_cost(
-            input_tokens=final.usage.input_tokens,
-            output_tokens=final.usage.output_tokens,
+    try:
+        async with client.messages.stream(
             model=settings.llm_model,
-        )
+            max_tokens=settings.max_tokens,
+            system=SYSTEM_PROMPT,
+            messages=messages,
+        ) as stream:
+            async for event in stream:
+                if hasattr(event, "type"):
+                    if event.type == "content_block_delta" and hasattr(event.delta, "text"):
+                        yield {"type": "token", "data": event.delta.text}
+
+            final = await stream.get_final_message()
+            usage = calculate_cost(
+                input_tokens=final.usage.input_tokens,
+                output_tokens=final.usage.output_tokens,
+                model=settings.llm_model,
+            )
+            yield {
+                "type": "metadata",
+                "data": {
+                    **usage.to_dict(),
+                    "stop_reason": final.stop_reason,
+                },
+            }
+    except Exception as exc:
         yield {
-            "type": "metadata",
+            "type": "error",
             "data": {
-                **usage.to_dict(),
-                "stop_reason": final.stop_reason,
+                "code": "LLM_ERROR",
+                "message": f"LLM streaming failed: {exc}",
             },
         }

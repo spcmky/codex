@@ -3,10 +3,19 @@ services:
         image: chromadb/chroma:0.6.3
         volumes:
             - chroma_data:/chroma/chroma
-        ports:
-            - "8000:8000"
         environment:
             - ANONYMIZED_TELEMETRY=FALSE
+        healthcheck:
+            test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/heartbeat"]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+            start_period: 10s
+        restart: unless-stopped
+        deploy:
+            resources:
+                limits:
+                    memory: 1G
 
     backend:
         build:
@@ -19,10 +28,22 @@ services:
             - CODEX_CHROMA_HOST=chroma
             - CODEX_CHROMA_PORT=8000
         depends_on:
-            - chroma
+            chroma:
+                condition: service_healthy
         volumes:
             - ./backend/src:/app/src
             - ./backend/tests:/app/tests
+        healthcheck:
+            test: ["CMD", "curl", "-f", "http://localhost:8080/api/v1/health"]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+            start_period: 30s
+        restart: unless-stopped
+        deploy:
+            resources:
+                limits:
+                    memory: 2G
 
     backend-test:
         build:
@@ -32,7 +53,8 @@ services:
             - CODEX_CHROMA_HOST=chroma
             - CODEX_CHROMA_PORT=8000
         depends_on:
-            - chroma
+            chroma:
+                condition: service_healthy
         profiles:
             - test
 
@@ -50,7 +72,19 @@ services:
         ports:
             - "3000:80"
         depends_on:
-            - backend
+            backend:
+                condition: service_healthy
+        healthcheck:
+            test: ["CMD", "curl", "-f", "http://localhost:80/"]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+            start_period: 10s
+        restart: unless-stopped
+        deploy:
+            resources:
+                limits:
+                    memory: 256M
 
 volumes:
     chroma_data:

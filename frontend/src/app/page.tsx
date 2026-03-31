@@ -1,5 +1,6 @@
 "use client";
 
+import { useCallback } from "react";
 import DocumentUpload from "@/components/DocumentUpload";
 import DocumentList from "@/components/DocumentList";
 import QueryInput from "@/components/QueryInput";
@@ -10,6 +11,11 @@ import { useStreamingQuery } from "@/hooks/useStreamingQuery";
 export default function Home() {
   const docs = useDocuments();
   const query = useStreamingQuery();
+
+  const handleQuerySubmit = useCallback(
+    (q: string) => query.submit(q),
+    [query.submit],
+  );
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-8">
@@ -42,7 +48,7 @@ export default function Home() {
 
         <section className="space-y-4">
           <QueryInput
-            onSubmit={(q) => query.submit(q)}
+            onSubmit={handleQuerySubmit}
             loading={query.loading}
             onCancel={query.cancel}
           />

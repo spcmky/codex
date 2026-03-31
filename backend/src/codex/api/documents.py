@@ -3,11 +3,14 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from fastapi.responses import JSONResponse
 
+from codex.config import settings
 from codex.core.vectorstore import VectorStore, get_vectorstore
 from codex.ingestion.processor import delete_document, ingest_pdf, list_documents
 from codex.security.validation import sanitize_filename, validate_upload
 
 router = APIRouter(prefix="/documents", tags=["documents"])
+
+UPLOAD_CHUNK_SIZE = 64 * 1024  # 64 KB read chunks
 
 
 @router.post("", status_code=201)
@@ -15,7 +18,27 @@ async def upload_document(
     file: UploadFile,
     vectorstore: VectorStore = Depends(get_vectorstore),
 ) -> dict:
-    content = await file.read()
+    max_bytes = settings.max_file_size_mb * 1024 * 1024
+
+    # Stream-read with size limit check before loading full content
+    chunks: list[bytes] = []
+    total_read = 0
+    while True:
+        chunk = await file.read(UPLOAD_CHUNK_SIZE)
+        if not chunk:
+            break
+        total_read += len(chunk)
+        if total_read > max_bytes:
+            raise HTTPException(
+                status_code=400,
+                detail={
+                    "code": "VALIDATION_ERROR",
+                    "message": f"File exceeds maximum size of {settings.max_file_size_mb}MB",
+                },
+            )
+        chunks.append(chunk)
+
+    content = b"".join(chunks)
 
     validation = validate_upload(
         filename=file.filename or "unknown.pdf",
@@ -52,5 +75,7 @@ async def remove_document(
     document_id: str,
     vectorstore: VectorStore = Depends(get_vectorstore),
 ) -> JSONResponse:
-    delete_document(vectorstore, document_id)
+    deleted = delete_document(vectorstore, document_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Document not found")
     return JSONResponse(status_code=204, content=None)

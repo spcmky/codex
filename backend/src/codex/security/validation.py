@@ -30,7 +30,14 @@ def validate_upload(
             error=f"File exceeds maximum size of {settings.max_file_size_mb}MB",
         )
 
-    if content_type and content_type not in ALLOWED_MIME_TYPES:
+    # When content_type is None, reject unless the file extension is .pdf
+    if content_type is None:
+        if not filename.lower().endswith(".pdf"):
+            return ValidationResult(
+                valid=False,
+                error="Unable to determine file type. Only PDF files are accepted.",
+            )
+    elif content_type not in ALLOWED_MIME_TYPES:
         return ValidationResult(
             valid=False,
             error=f"Unsupported file type: {content_type}. Only PDF files are accepted.",
@@ -47,5 +54,7 @@ def validate_upload(
 
 def sanitize_filename(filename: str) -> str:
     """Remove potentially dangerous characters from filename."""
-    name = FILENAME_SANITIZE.sub("_", filename)
+    # Strip path traversal sequences
+    name = filename.replace("..", "")
+    name = FILENAME_SANITIZE.sub("_", name)
     return name[:MAX_FILENAME_LEN]

@@ -5,6 +5,7 @@ import chromadb
 from codex.config import settings
 
 _client: chromadb.HttpClient | None = None
+_vectorstore: VectorStore | None = None
 
 
 class VectorStore:
@@ -31,14 +32,15 @@ class VectorStore:
 
 
 def init_vectorstore() -> VectorStore:
-    """Create and cache the Chroma HTTP client."""
-    global _client
+    """Create and cache the Chroma HTTP client and VectorStore singleton."""
+    global _client, _vectorstore
     _client = chromadb.HttpClient(host=settings.chroma_host, port=settings.chroma_port)
-    return VectorStore(_client)
+    _vectorstore = VectorStore(_client)
+    return _vectorstore
 
 
 def get_vectorstore() -> VectorStore:
-    """FastAPI dependency that returns the cached vectorstore."""
-    if _client is None:
+    """FastAPI dependency that returns the cached vectorstore singleton."""
+    if _vectorstore is None:
         raise RuntimeError("VectorStore not initialized — call init_vectorstore() first")
-    return VectorStore(_client)
+    return _vectorstore

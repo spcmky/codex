@@ -1,0 +1,79 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792]
+   /Contents 5 0 R /Resources << /Font << /F1 7 0 R >> >> >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792]
+   /Contents 6 0 R /Resources << /Font << /F1 7 0 R >> >> >>
+endobj
+5 0 obj
+<< /Length 450 >>
+stream
+BT
+/F1 14 Tf
+72 720 Td
+(Introduction to Retrieval-Augmented Generation) Tj
+0 -28 Td
+/F1 11 Tf
+(Retrieval-Augmented Generation, or RAG, is an approach to building AI systems) Tj
+0 -16 Td
+(that grounds large language model responses in external knowledge sources.) Tj
+0 -16 Td
+(Rather than relying solely on a model's training data, RAG retrieves relevant) Tj
+0 -16 Td
+(documents at query time and includes them in the prompt context.) Tj
+0 -28 Td
+(Key benefits of RAG include reduced hallucination, the ability to cite sources,) Tj
+0 -16 Td
+(and keeping answers current without retraining the underlying model.) Tj
+ET
+endstream
+endobj
+6 0 obj
+<< /Length 400 >>
+stream
+BT
+/F1 14 Tf
+72 720 Td
+(RAG Architecture Components) Tj
+0 -28 Td
+/F1 11 Tf
+(A typical RAG system has three main components:) Tj
+0 -20 Td
+(1. Document ingestion - parsing, chunking, and embedding documents into vectors.) Tj
+0 -16 Td
+(2. Retrieval - finding the most relevant chunks for a given query using) Tj
+0 -16 Td
+(   vector similarity search against an embedding database like ChromaDB.) Tj
+0 -16 Td
+(3. Generation - constructing a prompt with retrieved context and streaming) Tj
+0 -16 Td
+(   the LLM response back to the user with inline citations.) Tj
+ET
+endstream
+endobj
+7 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000266 00000 n 
+0000000417 00000 n 
+0000000919 00000 n 
+0000001371 00000 n 
+trailer
+<< /Size 8 /Root 1 0 R >>
+startxref
+1441
+%%EOF

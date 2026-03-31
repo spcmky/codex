@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createQueryStream } from "@/lib/api";
 import { Citation, QueryMetadata, SSEFrame } from "@/lib/types";
 
@@ -10,6 +10,7 @@ export interface UseStreamingQueryReturn {
   metadata: QueryMetadata | null;
   loading: boolean;
   error: string | null;
+  warning: string | null;
   submit: (query: string, documentIds?: string[]) => void;
   cancel: () => void;
 }
@@ -33,12 +34,26 @@ export function useStreamingQuery(): UseStreamingQueryReturn {
   const [metadata, setMetadata] = useState<QueryMetadata | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const readerRef = useRef<ReadableStreamDefaultReader<Uint8Array> | null>(null);
 
   const cancel = useCallback(() => {
+    readerRef.current?.cancel().catch(() => {});
+    readerRef.current = null;
     abortRef.current?.abort();
     abortRef.current = null;
     setLoading(false);
+  }, []);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      readerRef.current?.cancel().catch(() => {});
+      readerRef.current = null;
+      abortRef.current?.abort();
+      abortRef.current = null;
+    };
   }, []);
 
   const submit = useCallback(
@@ -48,6 +63,7 @@ export function useStreamingQuery(): UseStreamingQueryReturn {
       setSources([]);
       setMetadata(null);
       setError(null);
+      setWarning(null);
       setLoading(true);
 
       const { response, abort } = createQueryStream(query, documentIds);
@@ -76,6 +92,7 @@ export function useStreamingQuery(): UseStreamingQueryReturn {
             return;
           }
 
+          readerRef.current = reader;
           const decoder = new TextDecoder();
           let buffer = "";
 
@@ -106,6 +123,14 @@ export function useStreamingQuery(): UseStreamingQueryReturn {
                   break;
                 case "error":
                   setError(frame.data.message);
+                  reader.cancel().catch(() => {});
+                  readerRef.current = null;
+                  abortRef.current?.abort();
+                  abortRef.current = null;
+                  setLoading(false);
+                  return;
+                case "warning":
+                  setWarning(frame.data);
                   break;
                 case "done":
                   break;
@@ -117,6 +142,7 @@ export function useStreamingQuery(): UseStreamingQueryReturn {
             setError(err instanceof Error ? err.message : "Query failed");
           }
         } finally {
+          readerRef.current = null;
           setLoading(false);
           abortRef.current = null;
         }
@@ -125,5 +151,5 @@ export function useStreamingQuery(): UseStreamingQueryReturn {
     [cancel],
   );
 
-  return { answer, sources, metadata, loading, error, submit, cancel };
+  return { answer, sources, metadata, loading, error, warning, submit, cancel };
 }

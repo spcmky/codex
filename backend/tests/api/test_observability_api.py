@@ -1,10 +1,13 @@
 """API tests for observability middleware: correlation IDs and rate limiting."""
 
+import os
 from collections.abc import Generator
 from unittest.mock import MagicMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
+
+os.environ.setdefault("CODEX_ANTHROPIC_API_KEY", "test-key-for-unit-tests")
 
 from codex.api.middleware import RateLimitMiddleware
 from codex.core.vectorstore import VectorStore, get_vectorstore

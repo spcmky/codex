@@ -1,7 +1,10 @@
 """Unit tests for rate limiting middleware."""
 
+import os
 import time
 from unittest.mock import MagicMock, patch
+
+os.environ.setdefault("CODEX_ANTHROPIC_API_KEY", "test-key-for-unit-tests")
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient

@@ -45,6 +45,18 @@ export interface UploadResponse {
   chunk_count: number;
 }
 
+export interface AppConfig {
+  max_file_size_mb: number;
+  allowed_mime_types: string[];
+  llm_model: string;
+  max_tokens: number;
+  embedding_model: string;
+  chunk_target_tokens: number;
+  rate_limit_rpm: number;
+  cost_input_rate: number;
+  cost_output_rate: number;
+}
+
 export interface ApiError {
   detail: {
     code: string;

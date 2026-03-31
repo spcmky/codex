@@ -1,4 +1,4 @@
-import { DocumentListResponse, UploadResponse } from "./types";
+import { AppConfig, DocumentListResponse, UploadResponse } from "./types";
 
 const BASE_URL = "/api/v1";
 
@@ -37,12 +37,13 @@ export async function fetchDocuments(): Promise<DocumentListResponse> {
   return handleResponse<DocumentListResponse>(res);
 }
 
-export async function uploadDocument(
+export function uploadDocument(
   file: File,
   onProgress?: (pct: number) => void,
-): Promise<UploadResponse> {
-  return new Promise<UploadResponse>((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
+): { promise: Promise<UploadResponse>; abort: () => void } {
+  const xhr = new XMLHttpRequest();
+
+  const promise = new Promise<UploadResponse>((resolve, reject) => {
     xhr.open("POST", `${BASE_URL}/documents`);
 
     xhr.upload.addEventListener("progress", (e) => {
@@ -74,10 +75,16 @@ export async function uploadDocument(
       reject(new ApiClientError(0, "NETWORK_ERROR", "Network error during upload"));
     });
 
+    xhr.addEventListener("abort", () => {
+      reject(new ApiClientError(0, "UPLOAD_ABORTED", "Upload was cancelled"));
+    });
+
     const formData = new FormData();
     formData.append("file", file);
     xhr.send(formData);
   });
+
+  return { promise, abort: () => xhr.abort() };
 }
 
 export async function deleteDocument(documentId: string): Promise<void> {
@@ -106,6 +113,11 @@ export function createQueryStream(
     signal: abort.signal,
   });
   return { response, abort };
+}
+
+export async function fetchConfig(): Promise<AppConfig> {
+  const res = await fetch(`${BASE_URL}/config`);
+  return handleResponse<AppConfig>(res);
 }
 
 export { ApiClientError };
